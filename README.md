@@ -9,6 +9,8 @@ sits in a checkout, a `.env` file or an agent's context.
 - **The `secrets` command**, which starts a program with what its project
   needs: `secrets run -- npm start`.
 
+![The Mac app: a project's Secrets, and one of them Forwarded to a single API](docs/images/secrets.png)
+
 ## How a program gets a key
 
 You choose per Secret what a development machine is handed:
@@ -28,6 +30,8 @@ Every client enrols once and is approved in the app with one role:
 | Full access | The Mac app | See and change everything, approve devices |
 | Read only | A server | Fetch real values by name |
 | Run only | The `secrets` command | Run programs with what each project delivers |
+
+![The Mac app: the enrolled devices and the role each one has](docs/images/devices.png)
 
 ## Start
 
