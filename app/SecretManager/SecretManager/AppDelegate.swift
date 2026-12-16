@@ -12,6 +12,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         remember: AddressPreference.save
     )
     let window = WindowState()
+    private let updates = Updates()
+
+    /// nil in a build that does not update itself.
+    var checkForUpdates: (() -> Void)? { updates?.check }
 
     /// Values live only in the running app, so closing the window ends it.
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool {

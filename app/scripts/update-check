@@ -1,0 +1,119 @@
+#!/bin/bash
+# Proves the Release build replaces itself with an update signed with its key,
+# and with no other: update-check DERIVED_DATA
+#
+# It works on copies of the build under an identifier of their own, outside the
+# keychain access group, with throwaway keys and a feed on this Mac. A copy has
+# no service address, so it asks for one and never reaches the Keychain.
+set -euo pipefail
+
+derived=$(cd "$1" && pwd)
+built="$derived/Build/Products/Release/Secret Manager.app"
+tools="$derived/SourcePackages/artifacts/sparkle/Sparkle/bin"
+id=com.astatine.secret-manager.updatecheck
+work=$(cd "$(mktemp -d)" && pwd -P)
+feed=
+quit() { pkill -f "^$work/" 2>/dev/null || true; }
+cleanup() {
+	quit
+	if [ -n "$feed" ]; then
+		kill "$feed" 2>/dev/null || true
+		wait "$feed" 2>/dev/null || true
+	fi
+	rm -rf "$work"
+}
+trap cleanup EXIT
+
+# The certificate the build was signed with, by its hash.
+(cd "$work" && codesign -d --extract-certificates "$built" 2>/dev/null)
+identity=$(shasum "$work/codesign0" | cut -d ' ' -f 1)
+
+cat >"$work/entitlements.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>com.apple.security.app-sandbox</key><true/>
+<key>com.apple.security.network.client</key><true/>
+<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
+<array><string>$id-spks</string><string>$id-spki</string></array>
+</dict></plist>
+PLIST
+
+# key NAME keeps a new private key in NAME.key and its public half in NAME.pub.
+key() {
+	(umask 077 && xcrun swift - >"$work/$1" <<'SWIFT'
+import CryptoKit
+let key = Curve25519.Signing.PrivateKey()
+print(key.rawRepresentation.base64EncodedString(), key.publicKey.rawRepresentation.base64EncodedString())
+SWIFT
+	)
+	cut -d ' ' -f 1 "$work/$1" | tr -d '\n' >"$work/$1.key"
+	cut -d ' ' -f 2 "$work/$1" | tr -d '\n' >"$work/$1.pub"
+}
+key own
+key other
+
+mkdir "$work/feed"
+port=$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+python3 -I -m http.server --bind 127.0.0.1 --directory "$work/feed" "$port" 2>"$work/requests" >/dev/null &
+feed=$!
+
+# copy VERSION PUBLIC_KEY_NAME APP
+copy() {
+	mkdir -p "$(dirname "$3")"
+	ditto "$built" "$3"
+	rm -f "$3/Contents/embedded.provisionprofile"
+	local plist="$3/Contents/Info.plist"
+	plutil -replace CFBundleIdentifier -string "$id" "$plist"
+	plutil -replace CFBundleShortVersionString -string "$1" "$plist"
+	plutil -replace CFBundleVersion -string "$1" "$plist"
+	plutil -replace SUFeedURL -string "http://127.0.0.1:$port/appcast.xml" "$plist"
+	plutil -replace SUPublicEDKey -string "$(cat "$work/$2.pub")" "$plist"
+	codesign --force --sign "$identity" --options runtime --timestamp=none \
+		--entitlements "$work/entitlements.plist" "$3" 2>/dev/null
+}
+
+# attempt KEY_NAME leaves in $after the version of a 1.0.0 that trusts the key
+# `own` once it was offered a 2.0.0 signed with KEY_NAME and quit.
+attempt() {
+	rm -rf "$work/feed/"* "$work/new" "$work/installed"
+	: >"$work/requests"
+	copy 2.0.0 "$1" "$work/new/Secret Manager.app"
+	ditto -c -k --keepParent "$work/new/Secret Manager.app" "$work/feed/update.zip"
+	"$tools/generate_appcast" --ed-key-file "$work/$1.key" \
+		--download-url-prefix "http://127.0.0.1:$port/" "$work/feed" >/dev/null
+	local app="$work/installed/Secret Manager.app"
+	copy 1.0.0 own "$app"
+	# An earlier run leaves the time it looked, and the app looks once a day.
+	open -n -g "$app" --args -SULastCheckTime "<date>2001-01-01T00:00:00Z</date>"
+	# A refused feed is never followed by a download, so this wait runs out.
+	for _ in $(seq 40); do
+		pgrep -f "Autoupdate.*$id|$id.*Autoupdate" >/dev/null && break
+		sleep 0.5
+	done
+	sleep 4
+	grep -q 'GET /appcast.xml' "$work/requests" || { echo "The app never asked for the feed." >&2; exit 1; }
+	quit
+	for _ in $(seq 20); do
+		after=$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist" 2>/dev/null || true)
+		[ "$after" = 2.0.0 ] && break
+		sleep 0.5
+	done
+}
+
+failed=0
+attempt own
+if [ "$after" = 2.0.0 ] && codesign --verify --strict --deep "$work/installed/Secret Manager.app"; then
+	echo 'ok    an update signed with its key is installed as the app quits'
+else
+	echo "FAIL  an update signed with its key: the app is at $after"
+	failed=1
+fi
+attempt other
+if [ "$after" = 1.0.0 ]; then
+	echo 'ok    an update signed with another key is refused'
+else
+	echo "FAIL  an update signed with another key: the app is at $after"
+	failed=1
+fi
+exit "$failed"

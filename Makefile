@@ -1,7 +1,12 @@
 GO := mise exec -- go
-.PHONY: build test race-test lint verify dist install-cli fmt \
-	app-project app-build app-test app-verify app-keychain-check app-install app-lsp \
-	app-fixture-build app-fixture app-icon
+.PHONY: build test race-test lint verify dist install-cli release fmt \
+	app-cli app-project app-build app-test app-verify app-keychain-check app-install app-lsp \
+	app-fixture-build app-fixture app-icon app-update-check
+
+# One version for the `secrets` command and the Mac app. A release names it; any
+# other build says which release its checkout comes after.
+VERSION ?= $(patsubst v%,%,$(or $(shell git describe --tags --dirty --match 'v[0-9]*' 2>/dev/null),v0.0.0-dev))
+CLI_LDFLAGS = -s -w -X main.version=$(VERSION)
 
 # Focused loop: `make test PKG=store` tests ./internal/store/...; a value
 # containing `/` is used as a package pattern. Only `verify` pays for the race
@@ -25,9 +30,12 @@ dist: verify
 # The secrets CLI for this machine. BINDIR must be on PATH.
 BINDIR ?= $(HOME)/.local/bin
 install-cli: verify
-	$(GO) build -trimpath -ldflags='-s -w' -o dist/secrets ./cmd/secrets
+	$(GO) build -trimpath -ldflags='$(CLI_LDFLAGS)' -o dist/secrets ./cmd/secrets
 	install -d "$(BINDIR)"
 	install -m 755 dist/secrets "$(BINDIR)/secrets"
+# Publishes one version of the command and the app: `make release VERSION=1.2.3`.
+release:
+	scripts/release "$(VERSION)"
 fmt:
 	$(GO) run mvdan.cc/gofumpt@v0.11.0 -w .
 
@@ -37,15 +45,27 @@ fmt:
 APP_CONFIGURATION ?= Debug
 APP_INSTALL_DIR ?= /Applications
 APP_DERIVED_DATA := $(CURDIR)/app/DerivedData
+# macOS takes numbers alone.
+APP_VERSION = $(firstword $(subst -, ,$(VERSION)))
+# Where the app looks for updates and the key they must be signed with. Only
+# `make release` sets them: a build from a checkout never replaces itself.
+UPDATE_FEED ?=
+UPDATE_KEY ?=
 APP = $(APP_DERIVED_DATA)/Build/Products/$(APP_CONFIGURATION)/Secret Manager.app
 
-app-project:
+# The app carries the `secrets` command, so that one update brings both. Like
+# the app, it is for Apple silicon.
+app-cli:
+	mise exec -- env GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags='$(CLI_LDFLAGS)' -o dist/app-cli/secrets ./cmd/secrets
+app-project: app-cli
 	cd app/SecretManager && xcodegen generate --quiet
 # -allowProvisioningUpdates lets Xcode create or renew the provisioning profile
 # that authorises the app's keychain access group.
 app-build: app-project
 	cd app/SecretManager && xcodebuild -quiet -scheme SecretManager -destination 'platform=macOS' \
-		-configuration $(APP_CONFIGURATION) -derivedDataPath "$(APP_DERIVED_DATA)" -allowProvisioningUpdates build
+		-configuration $(APP_CONFIGURATION) -derivedDataPath "$(APP_DERIVED_DATA)" -allowProvisioningUpdates \
+		MARKETING_VERSION=$(APP_VERSION) CURRENT_PROJECT_VERSION=$(APP_VERSION) \
+		UPDATE_FEED='$(UPDATE_FEED)' UPDATE_KEY='$(UPDATE_KEY)' build
 app-test:
 	app/scripts/test-service swift test --package-path app/SecretManagerCore
 app-verify: app-test app-build app-fixture-build
@@ -61,6 +81,11 @@ app-fixture: app-fixture-build
 # of its own.
 app-keychain-check: app-build
 	"$(APP)/Contents/MacOS/Secret Manager" --check-keychain
+# Proves the Release build replaces itself with an update signed with its key,
+# and with no other, on copies of its own and a feed on this Mac.
+app-update-check:
+	$(MAKE) app-build APP_CONFIGURATION=Release
+	app/scripts/update-check "$(APP_DERIVED_DATA)"
 # ditto keeps the build folder's date; without a new one the Dock may go on
 # showing the icon of the build before.
 app-install:

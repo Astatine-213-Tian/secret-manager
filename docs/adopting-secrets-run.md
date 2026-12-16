@@ -5,8 +5,9 @@ else from this repository.
 
 ## Once per machine
 
-1. From this repository: `make install-cli`. It installs `secrets` into
-   `~/.local/bin`; `BINDIR=` names another folder.
+1. Install the command: [from a release](releasing.md#install-a-release-on-a-mac),
+   or from this repository with `make install-cli`. That installs `secrets`
+   into `~/.local/bin`; `BINDIR=` names another folder.
 2. `secrets enrol https://secrets.example.com`, with your service's address.
    It shows this machine's Fingerprint.
 3. **User**, in the Mac app: **Devices**, **Approve Device**, and give it

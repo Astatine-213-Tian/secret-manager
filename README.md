@@ -47,6 +47,10 @@ for the app. The app keeps its credential in a Keychain item that only a build
 signed by a development team can reach: set your own team and bundle
 identifier in `app/SecretManager/project.yml`.
 
+Each [release](https://github.com/Astatine-213-Tian/secret-manager/releases) has
+the `secrets` command for macOS and Linux. The app in it opens only on its
+author's Macs, where it [updates itself](docs/releasing.md); build your own.
+
 The machine that runs the service can read every value: trust it, and keep a
 copy of its key file. [GLOSSARY.md](GLOSSARY.md) defines the terms, and
 [docs/adr](docs/adr) records why it works this way.

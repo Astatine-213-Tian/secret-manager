@@ -7,6 +7,7 @@ import SecretManagerCore
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model: AppModel
     let window = WindowState()
+    let checkForUpdates: (() -> Void)? = nil
 
     override init() {
         let environment = ProcessInfo.processInfo.environment

@@ -27,6 +27,7 @@ const (
 	usage = `usage: secrets enrol ADDRESS
        secrets list [PROJECT]
        secrets run -- COMMAND [ARGUMENT...]
+       secrets version
 
 enrol creates this machine's credential for the Secret Manager at ADDRESS and
 shows the Fingerprint to approve in its app.
@@ -48,6 +49,9 @@ or the nearest parent.
 	exitNotFound   = 127
 )
 
+// version is the release this was built for, set by the linker.
+var version = "0.0.0-dev"
+
 func main() {
 	os.Exit(dispatch(os.Args[1:], os.Stdout, os.Stderr))
 }
@@ -63,6 +67,8 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 		err = list(args[1], stdout, stderr)
 	case len(args) > 0 && args[0] == "run":
 		return run(args[1:], stderr)
+	case len(args) == 1 && (args[0] == "version" || args[0] == "--version"):
+		fmt.Fprintf(stdout, "secrets %s\n", version)
 	default:
 		fmt.Fprint(stderr, usage)
 		return exitUsage

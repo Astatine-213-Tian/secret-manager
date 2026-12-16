@@ -552,6 +552,14 @@ func TestListNamesEachSecretAndItsDeliveryAndNoValue(t *testing.T) {
 	}
 }
 
+func TestTheVersionNeedsNoEnrolment(t *testing.T) {
+	var stdout, stderr strings.Builder
+	t.Setenv(enrolmentVariable, filepath.Join(t.TempDir(), "none.json"))
+	if status := dispatch([]string{"version"}, &stdout, &stderr); status != 0 || stdout.String() != "secrets "+version+"\n" || stderr.String() != "" {
+		t.Errorf("version = %d %q %q", status, stdout.String(), stderr.String())
+	}
+}
+
 func TestNoCommandPrintsAValue(t *testing.T) {
 	w := newWorld(t)
 	dir := w.folder("project", `{"project": "demo"}`)

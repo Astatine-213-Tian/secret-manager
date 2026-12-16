@@ -1,0 +1,91 @@
+#!/bin/bash
+# Publishes one version of the `secrets` command and the Mac app as a GitHub
+# release of this repository: release VERSION
+#
+# `release key` makes the key updates are signed with, once. What a release is,
+# and what comes before one: docs/releasing.md.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+stop() {
+	echo "release: $1" >&2
+	exit 1
+}
+
+version=${1:-}
+account=com.astatine.secret-manager
+public_key=app/update-key.pub
+derived=app/DerivedData
+tools=$derived/SourcePackages/artifacts/sparkle/Sparkle/bin
+app="$derived/Build/Products/Release/Secret Manager.app"
+out=dist/release
+
+if [ "$version" = key ]; then
+	[ ! -e "$public_key" ] || stop "$public_key exists: installed apps take no update signed with another key"
+	[ -x "$tools/generate_keys" ] || stop "run make app-build first, which fetches the tool"
+	"$tools/generate_keys" --account "$account" >/dev/null
+	"$tools/generate_keys" --account "$account" -p >"$public_key"
+	echo "The private key is in the login keychain. Commit $public_key."
+	exit
+fi
+
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "name the version, as in make release VERSION=1.2.3"
+tag=v$version
+[ -s "$public_key" ] || stop "there is no update key yet: scripts/release key"
+[ -z "$(git status --porcelain)" ] || stop "the checkout has uncommitted changes"
+[ "$(git branch --show-current)" = main ] || stop "releases are made from main"
+git fetch --quiet --tags origin main
+[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || stop "main and origin/main differ: push or pull first"
+last=$(git tag --list 'v[0-9]*' --sort=-version:refname | head -1)
+newest=$(printf '%s\n' "${last#v}" "$version" | sort -V | tail -1)
+[ "$tag" != "$last" ] && [ "$newest" = "$version" ] || stop "$version does not come after $last"
+repository=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+downloads=https://github.com/$repository/releases
+
+make verify VERSION="$version"
+make app-verify VERSION="$version"
+make app-update-check VERSION="$version"
+[ "$("$tools/generate_keys" --account "$account" -p)" = "$(cat "$public_key")" ] ||
+	stop "the keychain's update key is not the one in $public_key"
+
+rm -rf "$out"
+mkdir -p "$out/app" "$out/stage"
+for system in darwin linux; do
+	for arch in arm64 amd64; do
+		mise exec -- env GOOS=$system GOARCH=$arch go build -trimpath -ldflags="-s -w -X main.version=$version" \
+			-o "$out/stage/secrets" ./cmd/secrets
+		tar -czf "$out/secrets-$version-$system-$arch.tar.gz" -C "$out/stage" secrets -C "$PWD" LICENSE
+	done
+done
+
+make app-build APP_CONFIGURATION=Release VERSION="$version" \
+	UPDATE_FEED="$downloads/latest/download/appcast.xml" UPDATE_KEY="$(cat "$public_key")"
+codesign --verify --strict --deep "$app"
+[ "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = "$version" ] || stop "the app is not $version"
+[ "$("$app/Contents/Helpers/secrets" version)" = "secrets $version" ] || stop "the app's command is not $version"
+archive=$out/app/Secret-Manager-$version
+ditto -c -k --keepParent "$app" "$archive.zip"
+if [ -n "$last" ]; then
+	git log --reverse --format='- %s' "$last..HEAD" >"$archive.md"
+else
+	echo 'The first release.' >"$archive.md"
+fi
+cp "$archive.md" "$out/stage/notes.md"
+"$tools/generate_appcast" --account "$account" --embed-release-notes \
+	--download-url-prefix "$downloads/download/$tag/" "$out/app"
+grep -q 'sparkle:edSignature=' "$out/app/appcast.xml" || stop "the update is not signed"
+grep -q 'sparkle-signatures' "$out/app/appcast.xml" || stop "the feed is not signed"
+mv "$archive.zip" "$out/app/appcast.xml" "$out/"
+(cd "$out" && shasum -a 256 -- *.tar.gz *.zip >SHA256SUMS)
+
+# gh uploads to a draft and publishes it whole, so `latest` never names a
+# release that lacks its feed.
+gh release create "$tag" --repo "$repository" --target "$(git rev-parse HEAD)" --title "$version" \
+	--notes-file "$out/stage/notes.md" "$out"/*.tar.gz "$out"/*.zip "$out/appcast.xml" "$out/SHA256SUMS"
+git fetch --quiet --tags origin
+for _ in $(seq 30); do
+	curl -fsSL "$downloads/latest/download/appcast.xml" 2>/dev/null | cmp -s - "$out/appcast.xml" && break
+	sleep 2
+done
+curl -fsSL "$downloads/latest/download/appcast.xml" | cmp - "$out/appcast.xml" || stop "$tag is published, and its feed is not served yet"
+echo "Published $version: $downloads/tag/$tag"

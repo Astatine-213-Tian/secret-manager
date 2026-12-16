@@ -7,8 +7,14 @@ import SwiftUI
 struct AppCommands: Commands {
     let model: AppModel
     let window: WindowState
+    let checkForUpdates: (() -> Void)?
 
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            if let checkForUpdates {
+                Button("Check for Updates…", action: checkForUpdates)
+            }
+        }
         CommandGroup(replacing: .appSettings) {
             Button("Service Address…", action: editAddress)
                 .keyboardShortcut(",")

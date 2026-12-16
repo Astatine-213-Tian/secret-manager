@@ -15,7 +15,7 @@ struct SecretManagerApp: App {
         .restorationBehavior(.disabled)
         .defaultSize(width: Layout.windowWidth, height: Layout.windowHeight)
         .commands {
-            AppCommands(model: delegate.model, window: delegate.window)
+            AppCommands(model: delegate.model, window: delegate.window, checkForUpdates: delegate.checkForUpdates)
         }
     }
 }
