@@ -1,0 +1,99 @@
+name: SecretManager
+options:
+  bundleIdPrefix: com.astatine
+  deploymentTarget:
+    macOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    # SecretManagerCore's Package.swift enables the same features; keep them in
+    # step so `nonisolated async` means the caller's actor in both modules.
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    # The Device Credential lives in the data protection keychain, which
+    # admits only an app whose keychain access group a provisioning profile
+    # authorises. An ad-hoc build runs but cannot enrol.
+    DEVELOPMENT_TEAM: ZDH87AD5KF
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: Apple Development
+    ENABLE_HARDENED_RUNTIME: YES
+  configs:
+    Release:
+      # Development signing adds get-task-allow, which lets any process of
+      # this user attach a debugger and read the app's memory. The installed
+      # build goes without it.
+      CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+packages:
+  SecretManagerCore:
+    path: ../SecretManagerCore
+targets:
+  SecretManager:
+    type: application
+    platform: macOS
+    sources: [SecretManager]
+    dependencies:
+      - package: SecretManagerCore
+        product: SecretManagerCore
+    settings:
+      base:
+        PRODUCT_NAME: Secret Manager
+        PRODUCT_MODULE_NAME: SecretManager
+        # The keychain access group is this identifier behind the team's: a
+        # build under another identifier cannot reach an enrolled credential.
+        PRODUCT_BUNDLE_IDENTIFIER: com.astatine.secret-manager
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: SecretManager/Info.plist
+      properties:
+        CFBundleDisplayName: Secret Manager
+        LSApplicationCategoryType: public.app-category.developer-tools
+        # Plain HTTP is for a service on this Mac; ServiceAddress refuses it
+        # for any other.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    entitlements:
+      path: SecretManager/SecretManager.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.files.user-selected.read-write: true
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.astatine.secret-manager
+  # The same window on made-up data (`make app-fixture`). Signed ad hoc and
+  # outside the keychain access group, it cannot reach an enrolled Device
+  # Credential; its own identifier keeps it apart from the installed app.
+  SecretManagerFixture:
+    type: application
+    platform: macOS
+    sources:
+      - path: SecretManager
+        excludes: [Main.swift, AppDelegate.swift, Info.plist, SecretManager.entitlements]
+      - path: Fixture
+        excludes: [Info.plist, Fixture.entitlements]
+    dependencies:
+      - package: SecretManagerCore
+        product: SecretManagerCore
+    settings:
+      base:
+        PRODUCT_NAME: Secret Manager Fixture
+        PRODUCT_MODULE_NAME: SecretManagerFixture
+        # XcodeGen names AppIcon for every application. Without one the
+        # fixture keeps the generic icon, which tells the two apart in the
+        # Dock.
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        PRODUCT_BUNDLE_IDENTIFIER: com.astatine.secret-manager.fixture
+        DEVELOPMENT_TEAM: ""
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+    info:
+      path: Fixture/Info.plist
+      properties:
+        CFBundleDisplayName: Secret Manager Fixture
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    entitlements:
+      path: Fixture/Fixture.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.files.user-selected.read-write: true

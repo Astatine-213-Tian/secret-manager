@@ -1,0 +1,43 @@
+#!/bin/bash
+# Runs a command against a throwaway Secret Manager on this Mac, built from
+# this checkout: test-service COMMAND [ARGUMENT...]
+#
+# The command finds the service through SECRET_MANAGER_TEST_URL, and an
+# Enrolled Device's made-up credential in SECRET_MANAGER_TEST_CREDENTIAL.
+set -euo pipefail
+
+module=$(cd "$(dirname "$0")/../.." && pwd)
+work=$(mktemp -d)
+service=
+cleanup() {
+	if [ -n "$service" ]; then
+		kill "$service" 2>/dev/null || true
+		wait "$service" 2>/dev/null || true
+	fi
+	rm -rf "$work"
+}
+trap cleanup EXIT
+
+(cd "$module" && mise exec -- go build -o "$work/secret-manager" ./cmd/secret-manager)
+mkdir -m 700 "$work/data"
+port=$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+"$work/secret-manager" serve -data "$work/data" -listen "127.0.0.1:$port" -hosts 127.0.0.1,localhost >"$work/log" 2>&1 &
+service=$!
+
+url="http://127.0.0.1:$port"
+for _ in $(seq 50); do
+	curl -fsS -o /dev/null "$url/health" 2>/dev/null && break
+	if ! kill -0 "$service" 2>/dev/null; then
+		cat "$work/log" >&2
+		exit 1
+	fi
+	sleep 0.2
+done
+curl -fsS -o /dev/null "$url/health"
+
+credential=$(openssl rand -hex 32)
+fingerprint=$(printf %s "$credential" | xxd -r -p | shasum -a 256 | cut -d ' ' -f 1)
+"$work/secret-manager" enrol -data "$work/data" "$fingerprint" 'Test Mac' >/dev/null
+
+export SECRET_MANAGER_TEST_URL="$url" SECRET_MANAGER_TEST_CREDENTIAL="$credential"
+"$@"

@@ -1,0 +1,58 @@
+#!/bin/bash
+# Opens the fixture app, the window on made-up data, against a throwaway
+# Secret Manager, and ends when the app quits: fixture APP
+#
+# APP is the built "Secret Manager Fixture.app". Every value below is made up.
+set -euo pipefail
+
+if [ -z "${SECRET_MANAGER_TEST_URL:-}" ]; then
+	exec "$(dirname "$0")/test-service" "$0" "$@"
+fi
+
+app=$1
+url=$SECRET_MANAGER_TEST_URL
+# What the app says, such as its answer to a `fixture-drive` command.
+log=${TMPDIR:-/tmp}/secret-manager-fixture.log
+
+call() {
+	curl -fsS -o /dev/null -X "$1" "$url/admin/$2" \
+		-H "Authorization: Bearer $SECRET_MANAGER_TEST_CREDENTIAL" -H 'Content-Type: application/json' -d "$3"
+}
+bearer='Bearer {value}'
+# store SCOPE NAME DELIVERY [UPSTREAM [HEADER TEMPLATE]]
+store() {
+	local rule= header=${5:-Authorization} template=${6:-}
+	if [ -n "${4:-}" ]; then
+		rule=", \"forwarding_rule\": {\"upstream\": \"$4\", \"header\": \"$header\", \"template\": \"${template:-$bearer}\"}"
+	fi
+	call POST "$1/secrets" "{\"name\": \"$2\", \"value\": \"made-up-$2\", \"delivery\": \"$3\"$rule}"
+}
+
+store global NTFY_TOPIC host-only
+store projects/task-tracker OPENROUTER_API_KEY forwarded https://openrouter.ai
+store projects/task-tracker TASK_TRACKER_API_KEY forwarded http://task-tracker-api:3000
+store projects/task-tracker GMAIL_CLIENT_ID injected
+store projects/task-tracker GMAIL_CLIENT_SECRET injected
+store projects/task-tracker GMAIL_REFRESH_TOKEN host-only
+store projects/task-tracker CLAUDE_CODE_OAUTH_TOKEN host-only
+store projects/task-tracker SUPABASE_SERVICE_ROLE_KEY host-only
+store projects/task-tracker NTFY_TOPIC host-only
+store projects/movie-night-recommendations TMDB_API_TOKEN forwarded https://api.themoviedb.org
+store projects/blog BLOG_TOKEN injected
+store projects/blog-admin NOTION_API_TOKEN host-only
+store projects/blog-admin WEBHOOK_SECRET host-only
+store projects/gallery GALLERY_API_KEY forwarded https://gallery.example.test X-Gallery-Token '{value}'
+store projects/gallery THUMBNAIL_API_KEY forwarded https://thumbnails.example.test Authorization 'Token {value}'
+
+# device NAME ROLE, under a made-up Fingerprint
+device() {
+	call POST devices "{\"name\": \"$1\", \"role\": \"$2\", \"fingerprint\": \"$(openssl rand -hex 32)\"}"
+}
+device 'Home server' read
+device 'Studio Mac terminal' run
+
+# A SwiftUI app opens its window only when Launch Services starts it, and
+# `open` hands over no environment of its own accord.
+: >"$log"
+open -n -W --stdout "$log" --stderr "$log" \
+	--env "SECRET_MANAGER_TEST_URL=$url" --env "SECRET_MANAGER_TEST_CREDENTIAL=$SECRET_MANAGER_TEST_CREDENTIAL" "$app"

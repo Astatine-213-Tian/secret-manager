@@ -1,0 +1,15 @@
+# Generated from project.yml by `xcodegen generate`.
+/SecretManager/SecretManager.xcodeproj/
+/SecretManager/SecretManager/Info.plist
+/SecretManager/SecretManager/SecretManager.entitlements
+/SecretManager/**/xcuserdata/
+
+/SecretManagerCore/.build/
+/SecretManagerCore/.swiftpm/
+/DerivedData/
+
+# xcode-build-server config: absolute paths, so it is per-machine. Regenerate
+# with `make app-lsp` from secret-manager/.
+**/buildServer.json
+/SecretManager/Fixture/Info.plist
+/SecretManager/Fixture/Fixture.entitlements

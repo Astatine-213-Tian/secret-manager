@@ -1,0 +1,71 @@
+#!/bin/bash
+# Sends the running fixture app commands, one per argument, and captures its
+# window: fixture-drive [COMMAND...] [--popup FILE] [--shot FILE]
+#
+#   front | size W H | appearance light|dark
+#   click X Y [shift] [cmd] [twice] | rclick X Y [KEY...] | key NAME[ NAME...]
+#   type TEXT | menu TITLE[ > ITEM] | import file|pasted
+#   notice TEXT | gate connect|enrol|awaiting|unavailable|close | responder
+#
+# Positions are points from the window's top-left corner: half the pixels of
+# a capture. --shot writes the window, with any sheet over it, as a PNG;
+# --popup writes the menu an `rclick` opened. Keys after an `rclick`'s
+# position are pressed in its menu: `rclick 380 86 down return` chooses the
+# first item. What a command answers, such as a menu's items, is in
+# $TMPDIR/secret-manager-fixture.log. `gate` opens a screen of a Mac that is
+# not let in, in a window of its own, and `notice` the sheet a refusal shows.
+# `type` reads `\n` as a line break. `responder` answers which kind of
+# view has the keyboard. No command reaches a system file panel: relaunch
+# the fixture to close one.
+set -euo pipefail
+
+shot= popup= next=
+for argument in "$@"; do
+	case $next in
+	shot) shot=$argument next= ;;
+	popup) popup=$argument next= ;;
+	*)
+		case $argument in
+		--shot | --popup) next=${argument#--} ;;
+		*)
+			if [ "$argument" = front ]; then
+				# Only the system's opener may take the keyboard from the app
+				# the user is in; without it the clicks land on nothing.
+				bundle=$(ps -axo comm= | sed -n 's|\(.*/Secret Manager Fixture\.app\)/Contents/MacOS/.*|\1|p' | head -1)
+				[ -z "$bundle" ] || open "$bundle"
+			fi
+			osascript -l JavaScript -e 'function run(argv) {
+				ObjC.import("Foundation")
+				$.NSDistributedNotificationCenter.defaultCenter.postNotificationNameObjectUserInfoDeliverImmediately(
+					"com.astatine.secret-manager.fixture.drive", argv[0], $(), true)
+			}' "$argument"
+			sleep 0.4
+			;;
+		esac
+		;;
+	esac
+done
+
+# The fixture's largest window, or with `popup` its topmost menu.
+window() {
+	osascript -l JavaScript -e 'function run(argv) {
+		ObjC.import("CoreGraphics")
+		const all = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, 0)))
+		const own = all.filter(w => w.kCGWindowOwnerName === "Secret Manager Fixture" && (w.kCGWindowLayer === 0) === (argv[0] !== "popup"))
+		if (argv[0] !== "popup") own.sort((a, b) => b.kCGWindowBounds.Width * b.kCGWindowBounds.Height - a.kCGWindowBounds.Width * a.kCGWindowBounds.Height)
+		return own.length ? own[0].kCGWindowNumber : ""
+	}' "$1"
+}
+
+if [ -n "$popup" ]; then
+	sleep 0.5
+	number=$(window popup)
+	[ -n "$number" ] || { echo 'fixture-drive: the fixture shows no menu' >&2; exit 1; }
+	screencapture -o -x -l "$number" "$popup"
+fi
+if [ -n "$shot" ]; then
+	number=$(window main)
+	[ -n "$number" ] || { echo 'fixture-drive: the fixture has no window; open it with `make app-fixture`' >&2; exit 1; }
+	sleep 0.6
+	screencapture -o -x -l "$number" "$shot"
+fi

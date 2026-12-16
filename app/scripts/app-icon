@@ -1,0 +1,14 @@
+#!/bin/bash
+# Renders the app icon, SecretManager/AppIcon.svg, into the asset catalog at
+# every size macOS asks for: app-icon
+#
+# Needs rsvg-convert (`brew install librsvg`). Run it after changing the SVG
+# and commit what it writes.
+set -euo pipefail
+
+cd "$(dirname "$0")/../SecretManager"
+icons=SecretManager/Assets.xcassets/AppIcon.appiconset
+for size in 16 32 128 256 512; do
+	rsvg-convert -w "$size" -h "$size" AppIcon.svg -o "$icons/icon_$size.png"
+	rsvg-convert -w "$((size * 2))" -h "$((size * 2))" AppIcon.svg -o "$icons/icon_$size@2x.png"
+done
