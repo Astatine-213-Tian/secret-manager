@@ -1,5 +1,9 @@
 name: SecretManager
 options:
+  # The first to write the Xcode 27 format.
+  minimumXcodeGenVersion: 2.47.0
+  xcodeVersion: "27.0"
+  projectFormat: xcode27_0
   bundleIdPrefix: com.astatine
   deploymentTarget:
     macOS: "26.0"

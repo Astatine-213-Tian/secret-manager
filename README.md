@@ -42,10 +42,10 @@ Every client enrols once and is approved in the app with one role:
 3. `make install-cli`, then
    [adopt `secrets run`](docs/adopting-secrets-run.md) in a project.
 
-Building needs [mise](https://mise.jdx.dev) for Go, and Xcode with XcodeGen
-for the app. The app keeps its credential in a Keychain item that only a build
-signed by a development team can reach: set your own team and bundle
-identifier in `app/SecretManager/project.yml`.
+Building needs [mise](https://mise.jdx.dev) for Go, and Xcode 27 with XcodeGen
+2.47 or later for the app. The app keeps its credential in a Keychain item
+that only a build signed by a development team can reach: set your own team
+and bundle identifier in `app/SecretManager/project.yml`.
 
 Each [release](https://github.com/Astatine-213-Tian/secret-manager/releases) has
 the `secrets` command for macOS and Linux. The app in it opens only on its
