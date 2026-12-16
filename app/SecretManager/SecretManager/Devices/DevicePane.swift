@@ -8,7 +8,10 @@ struct DevicePane: View {
     var body: some View {
         Group {
             if let device = model.devices.first(where: { $0.id == window.device }) {
+                // A pane of its own for each device: a name typed for one
+                // never stays up under another.
                 DeviceDetail(device: device)
+                    .id(device.id)
             } else {
                 ContentUnavailableView(
                     "No Device Selected", systemImage: "laptopcomputer",

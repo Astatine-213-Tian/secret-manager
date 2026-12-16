@@ -94,6 +94,7 @@ const (
 	DeleteProject
 	ListDevices
 	ApproveDevice
+	RenameDevice
 	RemoveDevice
 	EnrolDevice
 	// AskNames asks the name and Delivery of every Secret a project sees.
@@ -127,6 +128,7 @@ var granted = map[Action]grant{
 	DeleteProject: {roles: []Role{Manage}},
 	ListDevices:   {roles: []Role{Manage}},
 	ApproveDevice: {roles: []Role{Manage}},
+	RenameDevice:  {roles: []Role{Manage}},
 	RemoveDevice:  {roles: []Role{Manage}},
 	EnrolDevice:   {kinds: []Kind{Root}},
 	AskNames:      {roles: []Role{Read, Run}},

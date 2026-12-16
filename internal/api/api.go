@@ -59,6 +59,7 @@ func newServer(st *store.Store, forwarder *forward.Forwarder, log *slog.Logger) 
 	s.route("DELETE /admin/projects/{project}", access.DeleteProject, s.deleteProject)
 	s.route("GET /admin/devices", access.ListDevices, s.listDevices)
 	s.route("POST /admin/devices", access.ApproveDevice, s.approveDevice)
+	s.route("PUT /admin/devices/{fingerprint}", access.RenameDevice, s.renameDevice)
 	s.route("DELETE /admin/devices/{fingerprint}", access.RemoveDevice, s.removeDevice)
 	s.mux.HandleFunc("/", s.noRoute)
 	return s

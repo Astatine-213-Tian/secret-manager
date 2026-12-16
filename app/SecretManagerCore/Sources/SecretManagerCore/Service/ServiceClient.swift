@@ -124,6 +124,11 @@ public struct ServiceClient: Sendable {
         try await send("POST", ["admin", "devices"], body: Body(name: name, role: role, fingerprint: fingerprint.hex), expecting: 201)
     }
 
+    public func renameDevice(_ fingerprint: Fingerprint, to name: String) async throws {
+        struct Body: Encodable { let name: String }
+        try await send("PUT", ["admin", "devices", fingerprint.hex], body: Body(name: name))
+    }
+
     public func removeDevice(_ fingerprint: Fingerprint) async throws {
         try await send("DELETE", ["admin", "devices", fingerprint.hex], expecting: 204)
     }

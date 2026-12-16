@@ -32,6 +32,7 @@ func TestMay(t *testing.T) {
 		DeleteProject:  "manage",
 		ListDevices:    "manage",
 		ApproveDevice:  "manage",
+		RenameDevice:   "manage",
 		RemoveDevice:   "manage",
 		EnrolDevice:    "root",
 		AskNames:       "read run",

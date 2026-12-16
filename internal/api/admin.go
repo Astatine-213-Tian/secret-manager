@@ -236,11 +236,35 @@ func (s *server) approveDevice(w http.ResponseWriter, r *http.Request, caller ac
 	}); err != nil {
 		return err
 	}
+	return s.answerWithDevice(w, r, http.StatusCreated, fingerprint, caller)
+}
+
+// renameDevice takes a name alone. A role is chosen once, by whoever approves
+// the device, so a body that names one is refused.
+func (s *server) renameDevice(w http.ResponseWriter, r *http.Request, caller access.Caller) error {
+	var request struct {
+		Name string `json:"name"`
+	}
+	if err := readJSON(r, &request); err != nil {
+		return err
+	}
+	fingerprint, err := access.ParseFingerprint(r.PathValue("fingerprint"))
+	if err != nil {
+		return badRequest("A fingerprint is 64 hexadecimal characters.")
+	}
+	if err := s.store.RenameDevice(r.Context(), fingerprint, request.Name); err != nil {
+		return err
+	}
+	return s.answerWithDevice(w, r, http.StatusOK, fingerprint, caller)
+}
+
+// answerWithDevice describes a device after a change.
+func (s *server) answerWithDevice(w http.ResponseWriter, r *http.Request, status int, fingerprint string, caller access.Caller) error {
 	device, err := s.store.Device(r.Context(), fingerprint)
 	if err != nil {
 		return err
 	}
-	return writeJSON(w, http.StatusCreated, describeDevice(device, caller))
+	return writeJSON(w, status, describeDevice(device, caller))
 }
 
 func (s *server) removeDevice(w http.ResponseWriter, r *http.Request, _ access.Caller) error {

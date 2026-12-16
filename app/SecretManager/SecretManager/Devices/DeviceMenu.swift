@@ -6,6 +6,7 @@ import SwiftUI
 struct DeviceMenu: View {
     enum Action {
         case approve
+        case edit(Device)
         case copyFingerprint(Device)
         case remove(Device)
     }
@@ -15,6 +16,7 @@ struct DeviceMenu: View {
 
     var body: some View {
         if let device {
+            Button("Edit") { perform(.edit(device)) }
             Button("Copy Fingerprint") { perform(.copyFingerprint(device)) }
             Divider()
             Button("Remove…", role: .destructive) { perform(.remove(device)) }

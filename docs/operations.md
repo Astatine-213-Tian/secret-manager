@@ -62,7 +62,8 @@ Approve its Fingerprint in an app with Full access, under **Devices**:
 | `secrets` on a development machine | `secrets enrol ADDRESS` | Run only |
 | A server that fetches values | Its own tool: the SHA-256 of 32 random bytes | Read only |
 
-To change a role, remove the device and approve it again. Removing a device
+**Edit** changes a device's name and nothing else. To change a role, remove the
+device and approve it again. Removing a device
 ends its credential and its Placeholders; an answer already streaming runs to
 its end, and no old Placeholder works again after a new approval.
 

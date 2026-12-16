@@ -144,6 +144,24 @@ struct ServiceClientTests {
         #expect(error?.isNotEnrolled == true)
     }
 
+    @Test func renamesADeviceAndLeavesTheRestOfIt() async throws {
+        let credential = try #require(DeviceCredential.generate())
+        try await client.approveDevice(named: "Second Mac", role: .run, fingerprint: credential.fingerprint)
+        let before = try #require(try await client.devices().first { $0.fingerprint == credential.fingerprint })
+
+        try await client.renameDevice(credential.fingerprint, to: "Kitchen Mac")
+        let after = try #require(try await client.devices().first { $0.fingerprint == credential.fingerprint })
+        #expect(after.name == "Kitchen Mac")
+        #expect(after.role == .run)
+        #expect(after.enrolledAt == before.enrolledAt)
+
+        try await client.removeDevice(credential.fingerprint)
+        let error = await #expect(throws: ServiceError.self) {
+            try await client.renameDevice(credential.fingerprint, to: "Nobody")
+        }
+        #expect(error?.refusal == Refused(status: 404, code: "not_found"))
+    }
+
     @Test func listsTheDeviceRootEnrolled() async throws {
         let current = try #require(try await client.devices().first { $0.isCurrent })
         #expect(current.fingerprint == client.fingerprint)

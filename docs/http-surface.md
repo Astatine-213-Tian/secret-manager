@@ -220,6 +220,7 @@ For `manage`.
 |---|---|---|
 | `GET /admin/devices` | | `200 {"devices": [...]}` |
 | `POST /admin/devices` | `name`, `fingerprint`, `role` | `201` and the device |
+| `PUT /admin/devices/{fingerprint}` | `name`: the new name | `200` and the device |
 | `DELETE /admin/devices/{fingerprint}` | | `204` |
 
 A device is described as:
@@ -238,6 +239,8 @@ A device is described as:
 `role` is `manage`, `read` or `run`. `approved_by` is `root`, for the
 service's own command, or the Fingerprint of the device that approved it;
 `current` marks the caller. A device name is 1 to 64 printable characters. A
-device may remove any device, itself included; after the last one with
-`manage` is removed, only the [service's own command](operations.md#enrol-the-first-device)
-can enrol another.
+rename changes the name alone: the device keeps its role and its Placeholders,
+and a body that names a `role` is refused. A device may remove any device,
+itself included; after the last one with `manage` is removed, only the
+[service's own command](operations.md#enrol-the-first-device) can enrol
+another.

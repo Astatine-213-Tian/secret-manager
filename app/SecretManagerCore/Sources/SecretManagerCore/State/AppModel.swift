@@ -336,6 +336,14 @@ public final class AppModel {
         }
     }
 
+    /// Changes what a device is called. Its Role stays as it was approved.
+    public func rename(_ device: Device, to name: String) async throws {
+        devices = try await ask { client in
+            try await client.renameDevice(device.fingerprint, to: name)
+            return try await client.devices()
+        }
+    }
+
     /// Who approved a device: the command on the Service Host, or another
     /// device by its name while that device is still enrolled.
     public func approver(of device: Device) -> String {

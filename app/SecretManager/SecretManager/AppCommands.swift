@@ -21,7 +21,7 @@ struct AppCommands: Commands {
             Button("Import Secrets…", action: importSecrets)
                 .keyboardShortcut("i")
             Divider()
-            Button("Edit Secret", action: edit)
+            Button("Edit Selection", action: edit)
                 .keyboardShortcut("e")
             Divider()
             Button("Lock", action: model.lock)

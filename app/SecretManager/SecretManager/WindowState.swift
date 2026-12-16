@@ -2,7 +2,7 @@ import Observation
 import SecretManagerCore
 
 /// What the unlocked window shows: which list, which rows of it, whether the
-/// Secret picked is being changed, and the sheet that is up. It lives beside
+/// Secret or device picked is being changed, and the sheet that is up. It lives beside
 /// the model so that the menu bar can reach it.
 @MainActor
 @Observable
@@ -27,8 +27,15 @@ final class WindowState {
     /// A Secret the window picked by itself, for the list to scroll to. One
     /// the user clicked is in sight already.
     var revealed: Secret.ID?
-    var device: Device.ID?
-    /// Whether the one Secret picked is being changed.
+    /// The row picked under Devices. Picking another ends an edit, as it does
+    /// for Secrets.
+    var device: Device.ID? {
+        didSet {
+            if device != oldValue { isEditing = false }
+        }
+    }
+
+    /// Whether the one Secret or the device picked is being changed.
     var isEditing = false
     /// Counts the edits started, so that an answer which comes late can tell
     /// whether its edit is still the one in the window.
@@ -67,7 +74,7 @@ final class WindowState {
     }
 
     func edit() {
-        guard isIdle, secrets.count == 1, !isEditing else { return }
+        guard isIdle, !isEditing, secrets.count == 1 || device != nil else { return }
         edits += 1
         isEditing = true
     }

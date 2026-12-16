@@ -467,6 +467,26 @@ func TestDevicesAreEnrolledListedAndRemoved(t *testing.T) {
 		t.Fatalf("devices = %+v", devices)
 	}
 
+	if err := st.RenameDevice(ctx, second, "Kitchen Mac"); err != nil {
+		t.Fatal(err)
+	}
+	renamed := devices[1]
+	renamed.Name = "Kitchen Mac"
+	if got, err := st.Device(ctx, second); err != nil || got != renamed {
+		t.Fatalf("renamed device = %+v, %v, want %+v", got, err, renamed)
+	}
+	if got, err := st.Device(ctx, first); err != nil || got != devices[0] {
+		t.Fatalf("other device = %+v, %v, want %+v", got, err, devices[0])
+	}
+	if err := st.RenameDevice(ctx, strings.Repeat("c3", 32), "Nobody"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("renaming an unknown device: %v, want ErrNotFound", err)
+	}
+	for _, name := range []string{"", " Mac ", "a\nb", strings.Repeat("a", 65)} {
+		if err := st.RenameDevice(ctx, second, name); !errors.Is(err, ErrInvalid) {
+			t.Errorf("renaming to %q: %v, want ErrInvalid", name, err)
+		}
+	}
+
 	if err := st.RemoveDevice(ctx, first); err != nil {
 		t.Fatal(err)
 	}

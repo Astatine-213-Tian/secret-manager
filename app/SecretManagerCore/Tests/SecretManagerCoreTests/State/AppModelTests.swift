@@ -413,6 +413,26 @@ struct AppModelTests {
         #expect(model.phase == .unlocked)
     }
 
+    @Test func aRenamedDeviceIsListedAndNamedAsApproverByItsNewName() async throws {
+        let own = try #require(DeviceCredential.generate())
+        let other = try #require(DeviceCredential.generate())
+        try await TestService.client().approveDevice(named: "Old Name", role: .manage, fingerprint: own.fingerprint)
+        let model = model(MemoryCredentialStore([address: own]))
+        await model.start()
+        try await model.approveDevice(named: "Approved Mac", role: .run, fingerprint: other.fingerprint)
+
+        try await model.rename(try #require(model.devices.first { $0.isCurrent }), to: "New Name")
+        #expect(model.devices.first { $0.isCurrent }?.name == "New Name")
+        let approved = try #require(model.devices.first { $0.fingerprint == other.fingerprint })
+        #expect(model.approver(of: approved) == "New Name")
+
+        await #expect(throws: ServiceError.self) { try await model.rename(approved, to: String(repeating: "a", count: 65)) }
+        #expect(model.devices.first { $0.fingerprint == other.fingerprint }?.name == "Approved Mac")
+
+        try await model.remove(approved)
+        try await model.remove(try #require(model.devices.first { $0.isCurrent }))
+    }
+
     @Test func removingThisMacDiscardsItsCredential() async throws {
         let own = try #require(DeviceCredential.generate())
         try await TestService.client().approveDevice(named: "Leaving Mac", role: .manage, fingerprint: own.fingerprint)

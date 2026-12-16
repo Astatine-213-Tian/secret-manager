@@ -486,6 +486,41 @@ func TestAnEnrolledDeviceApprovesAndRemovesDevices(t *testing.T) {
 	f.expect(call{method: "DELETE", path: "/admin/devices/" + fingerprint}, http.StatusNotFound)
 }
 
+func TestARenamedDeviceKeepsItsRoleAndItsPlaceholders(t *testing.T) {
+	f := newFixture(t)
+	raw, err := hex.DecodeString(f.as(access.Run))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/admin/devices/" + access.Fingerprint(raw)
+	handed := f.placeholder("demo", "EXISTING")
+
+	var renamed deviceAnswer
+	f.expect(call{method: "PUT", path: path, body: map[string]string{"name": "Kitchen Mac"}}, http.StatusOK).decode(t, &renamed)
+	if renamed.Name != "Kitchen Mac" || renamed.Role != "run" || renamed.Fingerprint != access.Fingerprint(raw) || renamed.Current {
+		t.Fatalf("renamed = %+v", renamed)
+	}
+	if f.placeholder("demo", "EXISTING") != handed {
+		t.Error("the device's Placeholder changed with its name")
+	}
+
+	for name, body := range map[string]any{
+		"a role":       map[string]string{"name": "Kitchen Mac", "role": "manage"},
+		"no name":      map[string]string{},
+		"a wide name":  map[string]string{"name": strings.Repeat("a", 65)},
+		"a padded one": map[string]string{"name": " Kitchen Mac "},
+	} {
+		if code := f.expect(call{method: "PUT", path: path, body: body}, http.StatusBadRequest).errorCode(t); code != "invalid_request" {
+			t.Errorf("%s: code %q", name, code)
+		}
+	}
+	if device, err := f.store.Device(context.Background(), access.Fingerprint(raw)); err != nil || device.Name != "Kitchen Mac" || device.Role != access.Run {
+		t.Errorf("after refused edits the device is %+v, %v", device, err)
+	}
+	f.expect(call{method: "PUT", path: "/admin/devices/" + strings.Repeat("a1", 32), body: map[string]string{"name": "Nobody"}}, http.StatusNotFound)
+	f.expect(call{method: "PUT", path: "/admin/devices/abc", body: map[string]string{"name": "Nobody"}}, http.StatusBadRequest)
+}
+
 func TestAnswersAreNeverCached(t *testing.T) {
 	f := newFixture(t)
 	request := httptest.NewRequest("GET", "/admin/global/secrets/EXISTING", nil)

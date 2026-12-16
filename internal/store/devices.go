@@ -42,7 +42,10 @@ func checkDevice(device Device) error {
 	if !slices.Contains(access.Roles, device.Role) {
 		return invalid("a device's role is manage, read or run")
 	}
-	name := device.Name
+	return checkDeviceName(device.Name)
+}
+
+func checkDeviceName(name string) error {
 	if name == "" || name != strings.TrimSpace(name) || utf8.RuneCountInString(name) > 64 || !utf8.ValidString(name) ||
 		strings.ContainsFunc(name, unicode.IsControl) {
 		return invalid("a device name is 1 to 64 printable characters")
@@ -87,6 +90,16 @@ func (s *Store) Device(ctx context.Context, fingerprint string) (Device, error) 
 		return Device{}, ErrNotFound
 	}
 	return device, err
+}
+
+// RenameDevice changes what a device is called and nothing else: it keeps its
+// role, and the Placeholders it was handed stay good.
+func (s *Store) RenameDevice(ctx context.Context, fingerprint, name string) error {
+	if err := checkDeviceName(name); err != nil {
+		return err
+	}
+	result, err := s.db.ExecContext(ctx, `UPDATE devices SET name = ? WHERE fingerprint = ?`, name, fingerprint)
+	return affected(result, err, ErrNotFound)
 }
 
 func (s *Store) RemoveDevice(ctx context.Context, fingerprint string) error {

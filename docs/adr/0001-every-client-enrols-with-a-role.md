@@ -10,7 +10,7 @@ Fingerprint, and the approver gives it one role:
 
 | Role | Title | May |
 |---|---|---|
-| `manage` | Full access | List, view, change and import Secrets; approve and remove devices |
+| `manage` | Full access | List, view, change and import Secrets; approve, rename and remove devices |
 | `read` | Read only | Fetch real values by project and name, and list a project's names |
 | `run` | Run only | List a project's names, and be handed what its Deliveries give a development machine |
 
