@@ -2,13 +2,15 @@ import SecretManagerCore
 import SwiftUI
 
 /// One Secret. It is shown until Edit is pressed; then its value is fetched
-/// into a field that has the keyboard, and what is typed is sent only by
-/// Save. An edit is dropped when another Secret takes the pane.
+/// into a field that has the keyboard, the title becomes the name's field,
+/// and what is typed is sent only by Save. An edit is dropped when another
+/// Secret takes the pane.
 struct SecretDetail: View {
     @Environment(AppModel.self) private var model
     @Environment(WindowState.self) private var window
     let secret: Secret
 
+    @State private var name: String
     @State private var draft: DeliveryDraft
     /// The value as the service holds it, once an edit has fetched it.
     @State private var stored: SecretValue?
@@ -18,6 +20,7 @@ struct SecretDetail: View {
 
     init(secret: Secret) {
         self.secret = secret
+        _name = State(initialValue: secret.name)
         _draft = State(initialValue: DeliveryDraft(secret))
     }
 
@@ -27,21 +30,44 @@ struct SecretDetail: View {
         return SecretValue(typed)
     }
 
+    /// The name to send: nil while it is as the service holds it.
+    private var newName: String? { name == secret.name ? nil : name }
+
+    private var nameProblem: String? {
+        guard let newName else { return nil }
+        if !Secret.isName(newName) {
+            return "A name starts with a letter and uses letters, digits and underscores."
+        }
+        if !model.secrets([Secret.ID(scope: secret.scope, name: newName)]).isEmpty {
+            return "\(secret.scope.title) already has a Secret of this name."
+        }
+        return nil
+    }
+
     private var canSave: Bool {
-        stored != nil && !typed.isEmpty && draft.isComplete && !isWorking
-            && (newValue != nil || draft.differs(from: secret))
+        stored != nil && !typed.isEmpty && nameProblem == nil && draft.isComplete && !isWorking
+            && (newName != nil || newValue != nil || draft.differs(from: secret))
     }
 
     var body: some View {
         Pane {
-            SecretHeader(secret: secret, note: model.overrideNote(for: secret))
             if window.isEditing {
-                ValueEditor(text: $typed, isLoading: stored == nil, submit: save)
+                NameHeader(
+                    systemImage: draft.delivery.systemImage, tint: draft.delivery.tint,
+                    label: "Name", name: $name, prompt: "API_KEY", spelling: Secret.name(typed:)
+                )
+                .autocorrectionDisabled()
+                if newName != nil {
+                    FieldNote(problem: nameProblem, caution: "What uses \(secret.name) must ask for the new name.")
+                }
+                // A name being typed keeps the keyboard when the value comes.
+                ValueEditor(text: $typed, isLoading: stored == nil, takesFocus: newName == nil, submit: save)
                 DeliveryCard(draft: $draft)
                 if draft.delivery == .forwarded {
                     ForwardingCard(draft: $draft)
                 }
             } else {
+                SecretHeader(secret: secret, note: model.overrideNote(for: secret))
                 ValueCard(secret: secret, problem: $problem)
                 DeliverySummary(secret: secret)
             }
@@ -70,7 +96,7 @@ struct SecretDetail: View {
                     } else {
                         Button("Edit", action: window.edit)
                             .buttonStyle(.secondary)
-                            .help("Change the value or the Delivery")
+                            .help("Change the name, the value or the Delivery")
                         IconButton("Delete", systemImage: "trash", action: confirmDelete)
                     }
                 }
@@ -87,6 +113,7 @@ struct SecretDetail: View {
         typed = ""
         guard window.isEditing else { return }
         let edit = window.edits
+        name = secret.name
         draft = DeliveryDraft(secret)
         problem = nil
         do {
@@ -111,6 +138,7 @@ struct SecretDetail: View {
         guard window.isEditing, canSave else { return }
         isWorking = true
         problem = nil
+        let newName = newName
         let value = newValue
         let draft = draft
         let edit = window.edits
@@ -120,8 +148,11 @@ struct SecretDetail: View {
         Task {
             defer { isWorking = false }
             do {
-                try await model.edit(secret, delivery: draft.delivery, rule: draft.rule, value: value)
-                if window.shows(edit: edit) { window.isEditing = false }
+                try await model.edit(secret, name: newName, delivery: draft.delivery, rule: draft.rule, value: value)
+                guard window.shows(edit: edit) else { return }
+                window.isEditing = false
+                // Under its new name it is another row of the list.
+                if let newName { window.reveal(Secret.ID(scope: secret.scope, name: newName)) }
             } catch {
                 let message = AppModel.message(for: error)
                 if window.shows(edit: edit) {

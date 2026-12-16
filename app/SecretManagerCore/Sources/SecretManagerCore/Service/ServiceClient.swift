@@ -71,17 +71,18 @@ public struct ServiceClient: Sendable {
         try await send("POST", scope.path + ["secrets"], body: body, expecting: 201)
     }
 
-    /// Replaces the Delivery and the Forwarding Rule together, and the value
-    /// when one is given.
+    /// Replaces the Delivery and the Forwarding Rule together, and the name
+    /// and the value when those are given.
     public func edit(
-        _ name: String, in scope: Scope, delivery: Delivery, rule: ForwardingRule?, value: SecretValue?
+        _ name: String, in scope: Scope, newName: String? = nil, delivery: Delivery, rule: ForwardingRule?, value: SecretValue?
     ) async throws {
         struct Body: Encodable {
+            let name: String?
             let value: String?
             let delivery: Delivery
             let forwardingRule: ForwardingRule?
         }
-        let body = Body(value: value?.text, delivery: delivery, forwardingRule: rule)
+        let body = Body(name: newName, value: value?.text, delivery: delivery, forwardingRule: rule)
         try await send("PUT", scope.path + ["secrets", name], body: body)
     }
 

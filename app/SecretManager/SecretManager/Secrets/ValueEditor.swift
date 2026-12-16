@@ -5,6 +5,7 @@ import SwiftUI
 struct ValueEditor: View {
     @Binding var text: String
     let isLoading: Bool
+    var takesFocus = true
     let submit: () -> Void
 
     var body: some View {
@@ -15,7 +16,7 @@ struct ValueEditor: View {
                         .controlSize(.small)
                         .frame(height: Layout.controlHeight)
                 } else {
-                    SecretField(text: $text, prompt: "One line", isRevealed: true, takesFocus: true, submit: submit)
+                    SecretField(text: $text, prompt: "One line", isRevealed: true, takesFocus: takesFocus, submit: submit)
                     if text.isEmpty {
                         FieldNote(problem: "A Secret has a value. To be rid of it, delete the Secret.")
                     }

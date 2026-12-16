@@ -98,6 +98,7 @@ func (s *server) addSecret(w http.ResponseWriter, r *http.Request, _ access.Call
 
 func (s *server) editSecret(w http.ResponseWriter, r *http.Request, _ access.Caller) error {
 	var request struct {
+		Name           *string   `json:"name"`
 		Value          *string   `json:"value"`
 		Delivery       string    `json:"delivery"`
 		ForwardingRule *ruleBody `json:"forwarding_rule"`
@@ -106,9 +107,12 @@ func (s *server) editSecret(w http.ResponseWriter, r *http.Request, _ access.Cal
 		return err
 	}
 	project, name := r.PathValue("project"), r.PathValue("name")
-	edit := store.Edit{Value: request.Value, Delivery: store.Delivery(request.Delivery), Rule: request.ForwardingRule.rule()}
+	edit := store.Edit{Name: request.Name, Value: request.Value, Delivery: store.Delivery(request.Delivery), Rule: request.ForwardingRule.rule()}
 	if err := s.store.Edit(r.Context(), project, name, edit); err != nil {
 		return err
+	}
+	if request.Name != nil {
+		name = *request.Name
 	}
 	return s.answerWithSecret(w, r, http.StatusOK, project, name)
 }

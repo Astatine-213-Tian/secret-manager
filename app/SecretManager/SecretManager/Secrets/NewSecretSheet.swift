@@ -23,9 +23,8 @@ struct NewSecretSheet: View {
                 VStack(alignment: .leading, spacing: Layout.sectionSpacing) {
                     Card {
                         CardRow("name") {
-                            InputField("Name", text: $name, prompt: "API_KEY", isMonospaced: true)
+                            InputField("Name", text: $name, prompt: "API_KEY", isMonospaced: true, spelling: Secret.name(typed:))
                                 .autocorrectionDisabled()
-                                .onChange(of: name, spellName)
                         }
                         Divider()
                         CardRow("value") {
@@ -60,11 +59,6 @@ struct NewSecretSheet: View {
                 .disabled(!canAdd)
         }
         .interactiveDismissDisabled(isWorking)
-    }
-
-    private func spellName() {
-        let spelled = Secret.name(typed: name)
-        if spelled != name { name = spelled }
     }
 
     private func close() {

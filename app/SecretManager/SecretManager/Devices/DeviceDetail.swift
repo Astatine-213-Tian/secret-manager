@@ -26,19 +26,19 @@ struct DeviceDetail: View {
 
     var body: some View {
         Pane {
-            PaneHeader(systemImage: device.role.systemImage, tint: device.role.tint, title: Text(device.name)) {
-                if device.isCurrent {
-                    CurrentDeviceBadge()
-                }
-            }
             if window.isEditing {
-                Card {
-                    CardRow("device name") {
-                        InputField("Device name", text: $name, prompt: "Studio Mac", takesFocus: true)
-                    }
-                }
+                NameHeader(
+                    systemImage: device.role.systemImage, tint: device.role.tint,
+                    label: "Device name", name: $name, prompt: "Studio Mac", takesFocus: true
+                )
                 if let problem {
                     ProblemLabel(text: problem)
+                }
+            } else {
+                PaneHeader(systemImage: device.role.systemImage, tint: device.role.tint, title: Text(device.name)) {
+                    if device.isCurrent {
+                        CurrentDeviceBadge()
+                    }
                 }
             }
             Card {

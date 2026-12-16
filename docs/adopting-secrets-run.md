@@ -23,7 +23,8 @@ names another file, for a second enrolment on one machine.
 1. **User**, in the Mac app: add each Secret under the project's name, or
    globally, and set its Delivery. A Forwarded Secret also takes its
    Forwarding Rule. A Secret added later needs no change in the checkout
-   unless it is Forwarded.
+   unless it is Forwarded. Renaming a Secret renames the variable too: change
+   what reads it, and the Project File if it is Forwarded.
 2. Check in a Project File, `secrets.json`, at the project root:
 
    ```json

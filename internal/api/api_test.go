@@ -347,6 +347,23 @@ func TestSecretsAreManagedThroughTheAdminSurface(t *testing.T) {
 		t.Fatalf("after the edit: %+v", viewed)
 	}
 
+	rename := func(from, to string) call {
+		return call{method: "PUT", path: "/admin/projects/task-tracker/secrets/" + from, body: map[string]any{"name": to, "delivery": "injected"}}
+	}
+	f.expect(rename("OPENROUTER_API_KEY", "MODEL_API_KEY"), http.StatusOK).decode(t, &edited)
+	if edited.Name != "MODEL_API_KEY" || edited.Delivery != "injected" || edited.Value != nil {
+		t.Fatalf("renamed = %+v", edited)
+	}
+	f.expect(call{method: "GET", path: "/admin/projects/task-tracker/secrets/OPENROUTER_API_KEY"}, http.StatusNotFound)
+	f.expect(call{method: "GET", path: "/admin/projects/task-tracker/secrets/MODEL_API_KEY"}, http.StatusOK).decode(t, &viewed)
+	if *viewed.Value != "second-value" {
+		t.Fatalf("after the rename: %+v", viewed)
+	}
+	f.expect(call{method: "POST", path: "/admin/projects/task-tracker/secrets", body: map[string]any{"name": "TAKEN", "value": "v"}}, http.StatusCreated)
+	f.expect(rename("MODEL_API_KEY", "TAKEN"), http.StatusConflict)
+	f.expect(rename("MODEL_API_KEY", ""), http.StatusBadRequest)
+	f.expect(rename("MODEL_API_KEY", "OPENROUTER_API_KEY"), http.StatusOK)
+
 	f.expect(call{method: "DELETE", path: "/admin/projects/task-tracker/secrets/OPENROUTER_API_KEY"}, http.StatusNoContent)
 	f.expect(call{method: "GET", path: "/admin/projects/task-tracker/secrets/OPENROUTER_API_KEY"}, http.StatusNotFound)
 	f.expect(call{method: "DELETE", path: "/admin/projects/task-tracker/secrets/OPENROUTER_API_KEY"}, http.StatusNotFound)

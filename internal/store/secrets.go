@@ -42,9 +42,10 @@ type Secret struct {
 	UpdatedAt time.Time
 }
 
-// Edit replaces a Secret's Delivery and Forwarding Rule, and its value when
-// Value is set.
+// Edit replaces a Secret's Delivery and Forwarding Rule, and its name and its
+// value when those are set.
 type Edit struct {
+	Name     *string
 	Value    *string
 	Delivery Delivery
 	Rule     *ForwardingRule
@@ -263,25 +264,65 @@ func (s *Store) Add(ctx context.Context, secret Secret, value string) error {
 	return affected(result, err, ErrExists)
 }
 
-// Edit changes an existing Secret.
+// Edit changes an existing Secret, all of it or nothing. It refuses a new name
+// the scope already holds.
 func (s *Store) Edit(ctx context.Context, project, name string, edit Edit) error {
-	if err := cmp.Or(checkScope(project, name), checkDelivery(edit.Delivery, edit.Rule)); err != nil {
+	newName, value := name, edit.Value
+	if edit.Name != nil {
+		newName = *edit.Name
+	}
+	if err := cmp.Or(checkScope(project, name), checkScope(project, newName), checkDelivery(edit.Delivery, edit.Rule)); err != nil {
 		return err
 	}
-	var sealed any
-	if edit.Value != nil {
-		if err := checkValue(*edit.Value); err != nil {
+	if value != nil {
+		if err := checkValue(*value); err != nil {
 			return err
 		}
-		sealed = s.sealer.seal(project, name, *edit.Value)
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if newName != name {
+		var held []byte
+		err := tx.QueryRowContext(ctx, `SELECT value FROM secrets WHERE project = ? AND name = ?`, project, name).Scan(&held)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		var taken bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM secrets WHERE project = ? AND name = ?)`, project, newName).Scan(&taken); err != nil {
+			return err
+		}
+		if taken {
+			return ErrExists
+		}
+		// A value is sealed to its name, so one that stays is sealed again.
+		if value == nil {
+			plain, err := s.sealer.open(project, name, held)
+			if err != nil {
+				return err
+			}
+			value = &plain
+		}
+	}
+	var sealed any
+	if value != nil {
+		sealed = s.sealer.seal(project, newName, *value)
 	}
 	upstream, header, template := ruleColumns(edit.Rule)
-	result, err := s.db.ExecContext(ctx, `
-		UPDATE secrets SET delivery = ?, forward_upstream = ?, forward_header = ?, forward_template = ?,
+	result, err := tx.ExecContext(ctx, `
+		UPDATE secrets SET name = ?, delivery = ?, forward_upstream = ?, forward_header = ?, forward_template = ?,
 			value = COALESCE(?, value), updated_at = ?
 		WHERE project = ? AND name = ?`,
-		edit.Delivery, upstream, header, template, sealed, now(), project, name)
-	return affected(result, err, ErrNotFound)
+		newName, edit.Delivery, upstream, header, template, sealed, now(), project, name)
+	if err := affected(result, err, ErrNotFound); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) Delete(ctx context.Context, project, name string) error {

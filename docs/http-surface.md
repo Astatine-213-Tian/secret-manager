@@ -183,18 +183,23 @@ view carries `value`.
 | `GET /admin/secrets` | | `200 {"secrets": [...]}`: every scope, global first, without values |
 | `POST {scope}/secrets` | `name`, `value`, optional `delivery` (default `host-only`), `forwarding_rule` | `201` and the Secret, without its value |
 | `GET {scope}/secrets/{name}` | | `200` and the Secret with `value` |
-| `PUT {scope}/secrets/{name}` | `delivery`, `forwarding_rule`, optional `value` | `200` and the Secret, without its value |
+| `PUT {scope}/secrets/{name}` | `delivery`, `forwarding_rule`, optional `name`: the new name, optional `value` | `200` and the Secret, without its value |
 | `DELETE {scope}/secrets/{name}` | | `204` |
 | `POST {scope}/import` | `content`: the text of a `NAME=value` file | `200 {"added": [...], "updated": [...]}` |
 | `POST /admin/projects/{project}/rename` | `name`: the new project name | `204` |
 | `DELETE /admin/projects/{project}` | | `204` |
 
 - A name starts with an upper-case letter and uses upper-case letters, digits
-  and underscores, up to 128 characters. A Secret keeps its scope and name;
-  to rename or move one, add it again and delete the old one.
+  and underscores, up to 128 characters. A Secret keeps its scope; to move
+  one, add it again and delete the old one.
 - A value is one non-empty line of UTF-8, up to 64 KiB.
 - An edit replaces the Delivery and the Forwarding Rule together, so send
-  both every time. It keeps the stored value unless `value` is sent.
+  both every time. It keeps the stored name and value unless `name` or
+  `value` is sent, and applies all of it or nothing. A name the scope already
+  holds answers `409 already_exists`.
+- A new name is another Secret to whatever uses it: a command is handed it
+  under that name, a Project File and `/values` must ask for it, and a
+  Placeholder handed out under the old name forwards nothing.
 - A Forwarding Rule's `upstream` is a scheme, host and optional port; its
   `template` is one line holding `{value}` once.
 - A project exists while it holds a Secret. A rename moves every Secret of

@@ -94,6 +94,60 @@ func TestSecretIsAddedViewedEditedAndDeleted(t *testing.T) {
 	}
 }
 
+func TestASecretIsRenamedWithTheRestOfAnEditOrNotAtAll(t *testing.T) {
+	st := openNew(t)
+	add(t, st, "blog", "OLD_NAME", "first")
+	add(t, st, "blog", "TAKEN", "other")
+	add(t, st, Global, "NEW_NAME", "global")
+	newName, second := "NEW_NAME", "second"
+
+	// The global scope's NEW_NAME is another scope's, and no obstacle.
+	if err := st.Edit(ctx, "blog", "OLD_NAME", Edit{Name: &newName, Delivery: Injected}); err != nil {
+		t.Fatal(err)
+	}
+	if secret, value, err := st.Value(ctx, "blog", "NEW_NAME"); err != nil || value != "first" || secret.Delivery != Injected {
+		t.Fatalf("renamed Secret = %+v with value %q, %v", secret, value, err)
+	}
+	if _, _, err := st.Value(ctx, "blog", "OLD_NAME"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("the old name: %v, want ErrNotFound", err)
+	}
+	if _, value, _ := st.Value(ctx, Global, "NEW_NAME"); value != "global" {
+		t.Fatalf("the global namesake holds %q", value)
+	}
+
+	for name, tc := range map[string]struct {
+		from, to string
+		want     error
+	}{
+		"a taken name":     {"NEW_NAME", "TAKEN", ErrExists},
+		"no name":          {"NEW_NAME", "", ErrInvalid},
+		"a malformed name": {"NEW_NAME", "new-name", ErrInvalid},
+		"a missing Secret": {"ABSENT", "TAKEN", ErrNotFound},
+	} {
+		if err := st.Edit(ctx, "blog", tc.from, Edit{Name: &tc.to, Value: &second, Delivery: HostOnly}); !errors.Is(err, tc.want) {
+			t.Errorf("%s: %v, want %v", name, err, tc.want)
+		}
+	}
+	if secret, value, err := st.Value(ctx, "blog", "NEW_NAME"); err != nil || value != "first" || secret.Delivery != Injected {
+		t.Fatalf("after refused edits = %+v with value %q, %v", secret, value, err)
+	}
+	if _, value, _ := st.Value(ctx, "blog", "TAKEN"); value != "other" {
+		t.Fatalf("the Secret whose name was asked for holds %q", value)
+	}
+
+	// Its own name again, and a name and a value together.
+	if err := st.Edit(ctx, "blog", "NEW_NAME", Edit{Name: &newName, Delivery: HostOnly}); err != nil {
+		t.Fatal(err)
+	}
+	last := "LAST_NAME"
+	if err := st.Edit(ctx, "blog", "NEW_NAME", Edit{Name: &last, Value: &second, Delivery: HostOnly}); err != nil {
+		t.Fatal(err)
+	}
+	if _, value, err := st.Value(ctx, "blog", "LAST_NAME"); err != nil || value != "second" {
+		t.Fatalf("renamed with a new value: %q, %v", value, err)
+	}
+}
+
 func TestProjectSecretWinsOverGlobal(t *testing.T) {
 	st := openNew(t)
 	add(t, st, Global, "TMDB_API_TOKEN", "global-value")

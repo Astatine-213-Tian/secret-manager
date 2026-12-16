@@ -54,6 +54,8 @@ enum Layout {
     static let rowPadding = 4.0
     static let rowTile = 32.0
     static let headerTile = 54.0
+    /// The field a header's title turns into while it is being changed.
+    static let titleFieldHeight = 46.0
     /// A tile's corner radius and glyph, as parts of its side.
     static let tileRounding = 0.26
     static let tileGlyph = 0.5

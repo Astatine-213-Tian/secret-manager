@@ -53,6 +53,21 @@ struct ServiceClientTests {
         #expect(try await client.value(of: "API_KEY", in: project).text == "made-up-2")
     }
 
+    @Test func renamesASecretAndKeepsItsValue() async throws {
+        try await client.add("OLD_KEY", value: SecretValue("made-up-1"), delivery: .injected, rule: nil, to: project)
+        try await client.add("TAKEN", value: SecretValue("made-up-2"), delivery: .hostOnly, rule: nil, to: project)
+
+        try await client.edit("OLD_KEY", in: project, newName: "NEW_KEY", delivery: .injected, rule: nil, value: nil)
+        #expect(try await client.value(of: "NEW_KEY", in: project).text == "made-up-1")
+        let listed = try await client.secrets().filter { $0.scope == project }
+        #expect(listed.map(\.name).sorted() == ["NEW_KEY", "TAKEN"])
+
+        let error = await #expect(throws: ServiceError.self) {
+            try await client.edit("NEW_KEY", in: project, newName: "TAKEN", delivery: .injected, rule: nil, value: nil)
+        }
+        #expect(error?.refusal == Refused(status: 409, code: "already_exists"))
+    }
+
     @Test func deletesASecret() async throws {
         try await client.add("API_KEY", value: SecretValue("made-up-1"), delivery: .hostOnly, rule: nil, to: project)
         try await client.delete("API_KEY", in: project)

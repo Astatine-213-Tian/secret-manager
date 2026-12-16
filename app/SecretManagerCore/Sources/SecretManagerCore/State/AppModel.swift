@@ -260,11 +260,13 @@ public final class AppModel {
         })
     }
 
-    /// Replaces a Secret's Delivery and Forwarding Rule, and its value when
-    /// one is given.
-    public func edit(_ secret: Secret, delivery: Delivery, rule: ForwardingRule?, value: SecretValue?) async throws {
+    /// Replaces a Secret's Delivery and Forwarding Rule, and its name and its
+    /// value when those are given.
+    public func edit(
+        _ secret: Secret, name: String? = nil, delivery: Delivery, rule: ForwardingRule?, value: SecretValue?
+    ) async throws {
         show(try await ask { client in
-            try await client.edit(secret.name, in: secret.scope, delivery: delivery, rule: rule, value: value)
+            try await client.edit(secret.name, in: secret.scope, newName: name, delivery: delivery, rule: rule, value: value)
             return try await client.secrets()
         })
     }

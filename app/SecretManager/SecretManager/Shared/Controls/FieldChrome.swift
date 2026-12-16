@@ -7,6 +7,7 @@ struct FieldChrome: ViewModifier {
     let isFocused: Bool
     /// Less on the side that holds a button of the field's own.
     var trailingPadding = Layout.fieldPadding
+    var height = Layout.controlHeight
 
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: Layout.controlRadius)
@@ -21,7 +22,7 @@ struct FieldChrome: ViewModifier {
         content
             .padding(.leading, Layout.fieldPadding)
             .padding(.trailing, trailingPadding)
-            .frame(minHeight: Layout.controlHeight)
+            .frame(minHeight: height)
             .background(Palette.fieldFill, in: shape)
             .overlay {
                 shape.strokeBorder(edge, lineWidth: isFocused ? Layout.focusWidth : 1)
@@ -34,7 +35,9 @@ struct FieldChrome: ViewModifier {
 }
 
 extension View {
-    func fieldChrome(isFocused: Bool, trailingPadding: Double = Layout.fieldPadding) -> some View {
-        modifier(FieldChrome(isFocused: isFocused, trailingPadding: trailingPadding))
+    func fieldChrome(
+        isFocused: Bool, trailingPadding: Double = Layout.fieldPadding, height: Double = Layout.controlHeight
+    ) -> some View {
+        modifier(FieldChrome(isFocused: isFocused, trailingPadding: trailingPadding, height: height))
     }
 }

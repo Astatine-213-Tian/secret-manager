@@ -254,6 +254,18 @@ struct AppModelTests {
         #expect(try await model.value(of: edited).text == "made-up-2")
     }
 
+    @Test func aRenamedSecretIsListedByItsNewNameAlone() async throws {
+        let model = await unlockedModel()
+        try await model.add("OLD_KEY", value: SecretValue("made-up-1"), delivery: .hostOnly, rule: nil, to: project)
+        let old = try #require(model.secrets(in: project).first)
+
+        try await model.edit(old, name: "NEW_KEY", delivery: .injected, rule: nil, value: SecretValue("made-up-2"))
+        #expect(model.secrets(in: project).map(\.name) == ["NEW_KEY"])
+        let renamed = try #require(model.secrets([Secret.ID(scope: project, name: "NEW_KEY")]).first)
+        #expect(renamed.delivery == .injected)
+        #expect(try await model.value(of: renamed).text == "made-up-2")
+    }
+
     @Test func namesTheSecretsOfASelectionThatAreStillThere() async throws {
         let model = await unlockedModel()
         try await model.add("B_KEY", value: SecretValue("made-up-1"), delivery: .hostOnly, rule: nil, to: project)
